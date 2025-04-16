@@ -247,7 +247,7 @@ def main():
                 # Specifications comparison
                 st.subheader("Specifications Comparison")
                 
-                # Create a DataFrame for easy comparison
+                # Create a comparison table without styling first
                 specs_comparison = pd.DataFrame({
                     'Specification': ['Brand', 'Model', 'RAM', 'Storage', 'Screen Size', 'Battery', 'Main Camera', 'Charging', 'Price'],
                     'Phone 1': [
@@ -274,16 +274,8 @@ def main():
                     ]
                 })
                 
-                # Highlight differences
-                def highlight_diff(row):
-                    styles = [''] * len(row)
-                    if row['Phone 1'] != row['Phone 2']:
-                        styles[1] = 'background-color: #ffdddd'  # Light red for Phone 1
-                        styles[2] = 'background-color: #ddffdd'  # Light green for Phone 2
-                    return styles
-                
-                # Display the styled comparison table
-                st.dataframe(specs_comparison.style.apply(highlight_diff, axis=1), use_container_width=True)
+                # Display the comparison table
+                st.dataframe(specs_comparison, use_container_width=True)
                 
                 # Value for money analysis
                 price_diff = abs(phone1_min_price['current_price'] - phone2_min_price['current_price'])

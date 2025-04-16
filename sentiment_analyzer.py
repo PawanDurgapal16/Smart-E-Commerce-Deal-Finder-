@@ -176,33 +176,41 @@ def get_phone_sentiment_summary(phone_id, analyzed_df):
         else:
             feature_scores[feature] = 0
     
-    # Extract positive and negative reviews for display
-    positive_reviews = phone_data[phone_data['Sentiment_Score'] > 0.5]['Reviews'].tolist()
-    negative_reviews = phone_data[phone_data['Sentiment_Score'] < -0.5]['Reviews'].tolist()
-    
-    # Limit to top 5 most extreme reviews
-    if positive_reviews:
-        positive_indices = phone_data[phone_data['Sentiment_Score'] > 0.5].sort_values('Sentiment_Score', ascending=False).index[:5]
-        positive_reviews = phone_data.loc[positive_indices, 'Reviews'].tolist()
-    
-    if negative_reviews:
-        negative_indices = phone_data[phone_data['Sentiment_Score'] < -0.5].sort_values('Sentiment_Score', ascending=True).index[:5]
-        negative_reviews = phone_data.loc[negative_indices, 'Reviews'].tolist()
-    
-    # Process reviews to separate by sentence
+    # Process reviews to separate by sentence and analyze sentiment for each sentence
     processed_positive_reviews = []
     processed_negative_reviews = []
     
-    # Split reviews into individual sentences
-    for review in positive_reviews:
-        if isinstance(review, str):
-            sentences = [s.strip() for s in re.split(r'[.!?]+', review) if s.strip()]
-            processed_positive_reviews.extend(sentences)
+    # Get all reviews
+    all_reviews = phone_data['Reviews'].tolist()
     
-    for review in negative_reviews:
+    # Process each review into sentences and analyze sentiment for each sentence
+    for review in all_reviews:
         if isinstance(review, str):
+            # Split review into sentences
             sentences = [s.strip() for s in re.split(r'[.!?]+', review) if s.strip()]
-            processed_negative_reviews.extend(sentences)
+            
+            # Analyze sentiment for each sentence
+            for sentence in sentences:
+                sentiment_score = analyze_sentiment(sentence)['compound']
+                
+                # Add to appropriate list based on sentiment
+                if sentiment_score > 0.3:  # Clearly positive sentences
+                    processed_positive_reviews.append(sentence)
+                elif sentiment_score < -0.3:  # Clearly negative sentences
+                    processed_negative_reviews.append(sentence)
+    
+    # Sort reviews by absolute sentiment score to get the most extreme ones first
+    if processed_positive_reviews:
+        processed_positive_reviews = sorted(
+            processed_positive_reviews, 
+            key=lambda x: -analyze_sentiment(x)['compound']
+        )
+    
+    if processed_negative_reviews:
+        processed_negative_reviews = sorted(
+            processed_negative_reviews, 
+            key=lambda x: analyze_sentiment(x)['compound']
+        )
     
     return {
         'overall': {
