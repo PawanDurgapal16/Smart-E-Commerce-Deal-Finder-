@@ -248,6 +248,9 @@ def main():
                 st.subheader("Specifications Comparison")
                 
                 # Create a comparison table without styling first
+                # Ensure we have pandas available within this scope
+                import pandas as pd
+                
                 specs_comparison = pd.DataFrame({
                     'Specification': ['Brand', 'Model', 'RAM', 'Storage', 'Screen Size', 'Battery', 'Main Camera', 'Charging', 'Price'],
                     'Phone 1': [
@@ -295,6 +298,10 @@ def main():
                 
                 if phone1_sentiment and phone2_sentiment:
                     st.subheader("Review Sentiment Comparison")
+                    
+                    # Import pandas and plotly express if needed within this scope
+                    import pandas as pd
+                    import plotly.express as px
                     
                     # Create feature comparison dataframe
                     feature_comparison = pd.DataFrame({
