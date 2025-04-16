@@ -157,25 +157,6 @@ def get_phone_sentiment_summary(phone_id, analyzed_df):
     if phone_data.empty:
         return None
     
-    # Overall sentiment statistics
-    sentiment_counts = phone_data['Sentiment_Category'].value_counts().to_dict()
-    total_reviews = phone_data.shape[0]
-    positive_percentage = sentiment_counts.get('Positive', 0) / total_reviews * 100 if total_reviews > 0 else 0
-    negative_percentage = sentiment_counts.get('Negative', 0) / total_reviews * 100 if total_reviews > 0 else 0
-    neutral_percentage = sentiment_counts.get('Neutral', 0) / total_reviews * 100 if total_reviews > 0 else 0
-    
-    # Feature-specific sentiment
-    features = ['camera', 'battery', 'performance', 'display', 'build_quality', 'value']
-    feature_scores = {}
-    
-    for feature in features:
-        feature_values = phone_data[f'{feature}_sentiment'].dropna()
-        if len(feature_values) > 0:
-            avg_score = feature_values.mean()
-            feature_scores[feature] = avg_score
-        else:
-            feature_scores[feature] = 0
-    
     # Process reviews to separate by sentence and analyze sentiment for each sentence
     processed_positive_reviews = []
     processed_negative_reviews = []
@@ -191,12 +172,15 @@ def get_phone_sentiment_summary(phone_id, analyzed_df):
             
             # Analyze sentiment for each sentence
             for sentence in sentences:
+                if len(sentence) < 5:  # Skip very short fragments
+                    continue
+                    
                 sentiment_score = analyze_sentiment(sentence)['compound']
                 
                 # Add to appropriate list based on sentiment
-                if sentiment_score > 0.3:  # Clearly positive sentences
+                if sentiment_score > 0.2:  # Clearly positive sentences
                     processed_positive_reviews.append(sentence)
-                elif sentiment_score < -0.3:  # Clearly negative sentences
+                elif sentiment_score < -0.2:  # Clearly negative sentences
                     processed_negative_reviews.append(sentence)
     
     # Sort reviews by absolute sentiment score to get the most extreme ones first
@@ -212,12 +196,40 @@ def get_phone_sentiment_summary(phone_id, analyzed_df):
             key=lambda x: analyze_sentiment(x)['compound']
         )
     
+    # Count sentences by sentiment for pie chart
+    total_sentences = len(processed_positive_reviews) + len(processed_negative_reviews)
+    neutral_reviews = sum(1 for review in all_reviews if isinstance(review, str) for sentence in re.split(r'[.!?]+', review) 
+                          if sentence.strip() and len(sentence.strip()) >= 5 
+                          and abs(analyze_sentiment(sentence.strip())['compound']) <= 0.2)
+    
+    total_sentences += neutral_reviews
+    
+    # Calculate sentiment percentages based on sentences
+    if total_sentences > 0:
+        positive_percentage = len(processed_positive_reviews) / total_sentences * 100
+        negative_percentage = len(processed_negative_reviews) / total_sentences * 100
+        neutral_percentage = neutral_reviews / total_sentences * 100
+    else:
+        positive_percentage = negative_percentage = neutral_percentage = 0
+    
+    # Feature-specific sentiment
+    features = ['camera', 'battery', 'performance', 'display', 'build_quality', 'value']
+    feature_scores = {}
+    
+    for feature in features:
+        feature_values = phone_data[f'{feature}_sentiment'].dropna()
+        if len(feature_values) > 0:
+            avg_score = feature_values.mean()
+            feature_scores[feature] = avg_score
+        else:
+            feature_scores[feature] = 0
+    
     return {
         'overall': {
             'positive': positive_percentage,
             'negative': negative_percentage,
             'neutral': neutral_percentage,
-            'total_reviews': total_reviews
+            'total_reviews': total_sentences  # Total sentence count
         },
         'features': feature_scores,
         'positive_reviews': processed_positive_reviews[:10],  # Return top 10 sentences

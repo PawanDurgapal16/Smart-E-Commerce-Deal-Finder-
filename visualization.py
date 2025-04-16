@@ -121,9 +121,19 @@ def create_sentiment_distribution_chart(sentiment_data):
     
     overall = sentiment_data['overall']
     
-    # Create data for pie chart
-    labels = ['Positive', 'Neutral', 'Negative']
+    # Create data for pie chart with percentages in labels
     values = [overall['positive'], overall['neutral'], overall['negative']]
+    total = sum(values)
+    
+    # Format percentages for labels
+    percent_positive = overall['positive'] if isinstance(overall['positive'], (int, float)) else 0
+    percent_neutral = overall['neutral'] if isinstance(overall['neutral'], (int, float)) else 0
+    percent_negative = overall['negative'] if isinstance(overall['negative'], (int, float)) else 0
+    
+    labels = [f'Positive ({percent_positive:.1f}%)', 
+              f'Neutral ({percent_neutral:.1f}%)', 
+              f'Negative ({percent_negative:.1f}%)']
+    
     colors = ['#3CB371', '#FFD700', '#FF6347']
     
     # Create pie chart
@@ -131,12 +141,30 @@ def create_sentiment_distribution_chart(sentiment_data):
         labels=labels,
         values=values,
         hole=.3,
-        marker_colors=colors
+        marker_colors=colors,
+        textinfo='percent',
+        textposition='inside',
+        insidetextorientation='radial'
     )])
     
+    # Add counts to hover information
+    fig.update_traces(
+        hoverinfo='label+percent+value',
+        textfont_size=14
+    )
+    
+    # Format title to show sentence-based analysis
+    total_sentences = int(overall['total_reviews']) if isinstance(overall['total_reviews'], (int, float)) else 0
     fig.update_layout(
-        title=f"Review Sentiment Distribution (Total: {overall['total_reviews']} reviews)",
-        height=350
+        title=f"Review Sentiment Distribution (Based on {total_sentences} sentences)",
+        height=350,
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=-0.15,
+            xanchor="center",
+            x=0.5
+        )
     )
     
     return fig
