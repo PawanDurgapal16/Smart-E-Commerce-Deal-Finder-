@@ -13,7 +13,7 @@ try:
     
     # Download necessary NLTK data
     print("Downloading NLTK resources...")
-    nltk.download('punkt', quiet=False)
+    nltk.download('punkt', quiet=True)
     nltk.download('vader_lexicon', quiet=True)
     nltk.download('stopwords', quiet=True)
     
@@ -105,7 +105,6 @@ def get_feature_sentiments(review):
     try:
         # Attempt to use NLTK's sentence tokenizer
         sentences = nltk.sent_tokenize(review)
-        print("NLTK tokenization successful")
     except Exception as e:
         # Log the specific error for troubleshooting
         print(f"NLTK tokenization failed: {e}. Using fallback tokenizer.")

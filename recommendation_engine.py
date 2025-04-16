@@ -114,8 +114,8 @@ def get_recommendations(analyzed_df, feature_preferences=None, num_recommendatio
         if 'min_storage' in filters and filters['min_storage'] is not None:
             # Convert storage to numeric (TB to GB)
             storage_values = filtered_df['Storage'].apply(
-                lambda x: float(x.replace('GB', '')) if isinstance(x, str) and 'GB' in x else x 
-                #else float(x.replace('TB', '')) * 1024 if 'TB' in x else 0
+                lambda x: float(x.replace('GB', '')) if isinstance(x, str) and 'GB' in x 
+                else float(x.replace('TB', '')) * 1024 if isinstance(x, str) and 'TB' in x else 0
             )
             # Extract numeric value from min_storage if it's a string
             min_storage_value = 0

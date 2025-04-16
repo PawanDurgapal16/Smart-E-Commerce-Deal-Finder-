@@ -276,12 +276,12 @@ def main():
                     else:
                         st.info("No negative reviews found.")
             else:
-                st.warning("Sentiment analysis data not available for this phone.")
+                st.warning("Sentiment data not available for this phone.")
     
     # PRICE ANALYSIS PAGE
     elif app_mode == "Price Analysis":
         st.markdown("<div class='subheader-text'>💰 Price Analysis</div>", unsafe_allow_html=True)
-        st.write("Analyze price trends and find the best time to buy")
+        st.write("Analyze smartphone price trends and forecasts")
         
         # Create a unique list of brands
         all_brands = sorted(combined_df['Brand'].unique())
@@ -302,11 +302,6 @@ def main():
             (combined_df['Price'] <= price_range[1])
         ]
         
-        # Platform discount comparison
-        st.subheader("Discount Comparison Across Platforms")
-        platform_discount_chart = visualization.create_platform_discount_comparison(combined_df)
-        st.plotly_chart(platform_discount_chart, use_container_width=True)
-        
         # Get unique phone models after filtering
         unique_phones = data_processor.get_unique_phones(filtered_df)
         
@@ -315,7 +310,7 @@ def main():
         else:
             # Create a dropdown to select phones
             selected_phone_option = st.selectbox(
-                "Select a phone to analyze price trends:",
+                "Select a phone for price analysis:",
                 unique_phones['Brand'] + ' ' + unique_phones['Model'] + ' (' + unique_phones['RAM'] + ', ' + unique_phones['Storage'] + ')'
             )
             
@@ -325,191 +320,174 @@ def main():
             ].tolist()[0]
             selected_phone_id = unique_phones.loc[selected_index, 'Product_ID']
             
-            # Get price trend data
-            trend_data = data_processor.generate_price_trends(selected_phone_id, combined_df)
+            # First show current price comparison
+            st.subheader("Current Prices")
+            price_data = data_processor.get_price_comparison(
+                selected_phone_id, flipkart_df, amazon_df, cashify_df
+            )
             
-            if trend_data:
-                # Display price trend chart
-                price_trend_chart = visualization.create_price_trend_chart(trend_data)
-                if price_trend_chart:
-                    st.plotly_chart(price_trend_chart, use_container_width=True)
+            if price_data:
+                # Create and display price comparison chart
+                price_chart = visualization.create_price_comparison_chart(price_data)
+                if price_chart:
+                    st.plotly_chart(price_chart, use_container_width=True)
                 
-                # Show best time to buy recommendation
-                st.success(f"**Best Time to Buy:** {trend_data['best_time']} (Expected Price: ₹{trend_data['expected_price']:,.2f})")
+                # Show price trend forecast
+                st.subheader("Price Trend Analysis")
+                price_trend_data = data_processor.generate_price_trends(selected_phone_id, combined_df)
                 
-                # Add price comparison across platforms
-                price_data = data_processor.get_price_comparison(
-                    selected_phone_id, flipkart_df, amazon_df, cashify_df
-                )
-                
-                if price_data:
-                    # Create columns for current prices
-                    st.subheader("Current Prices")
-                    price_cols = st.columns(len(price_data))
+                if price_trend_data:
+                    trend_chart = visualization.create_price_trend_chart(price_trend_data)
+                    if trend_chart:
+                        st.plotly_chart(trend_chart, use_container_width=True)
                     
-                    for i, platform_data in enumerate(price_data):
-                        with price_cols[i]:
-                            st.metric(
-                                platform_data['platform'],
-                                f"₹{platform_data['current_price']:,.2f}",
-                                f"-{platform_data['discount']:.1f}%",
-                                delta_color="normal"
-                            )
-                
-                # Add buying advice
-                st.subheader("Buying Advice")
-                
-                # Simple logic for buying advice based on price trend
-                historical = trend_data['historical']
-                current_price = historical[-1][1]  # Last price in historical data
-                min_future_price = min([price for _, price in trend_data['future']])
-                price_difference = ((current_price - min_future_price) / current_price) * 100
-                
-                if price_difference > 5:
-                    st.info(f"📉 **Wait for Price Drop:** Prices are expected to drop by {price_difference:.1f}% in the coming days. Consider waiting until {trend_data['best_time']} for the best deal.")
-                elif price_difference > 2:
-                    st.info(f"⏳ **Consider Waiting:** A slight price drop of {price_difference:.1f}% is expected. If not urgent, wait until {trend_data['best_time']}.")
+                    # Price prediction insights
+                    st.subheader("Price Prediction Insights")
+                    st.info(f"**Best time to buy:** {price_trend_data['best_time']}")
+                    st.info(f"**Expected price:** ₹{price_trend_data['expected_price']:,.2f}")
+                    
+                    # Calculate potential savings
+                    min_current_price = min(item['current_price'] for item in price_data)
+                    potential_savings = min_current_price - price_trend_data['expected_price']
+                    
+                    if potential_savings > 0:
+                        st.success(f"**Potential savings:** ₹{potential_savings:,.2f} ({(potential_savings/min_current_price)*100:.1f}%)")
+                    else:
+                        st.warning("Prices are expected to rise. Consider buying now.")
                 else:
-                    st.info("✅ **Good Time to Buy:** Prices are stable or may slightly increase. Current offers are good value.")
+                    st.warning("Price trend data not available for this phone.")
             else:
-                st.warning("Price trend data not available for this phone.")
+                st.warning("Price data not available for this phone.")
+            
+            # Platform discount comparison
+            st.subheader("Platform Discount Comparison")
+            platform_discount_chart = visualization.create_platform_discount_comparison(combined_df)
+            if platform_discount_chart:
+                st.plotly_chart(platform_discount_chart, use_container_width=True)
     
     # RECOMMENDATIONS PAGE
     elif app_mode == "Recommendations":
         st.markdown("<div class='subheader-text'>🎯 Personalized Recommendations</div>", unsafe_allow_html=True)
         st.write("Get smartphone recommendations based on your preferences")
         
-        # Sidebar for preferences
-        st.sidebar.title("Your Preferences")
+        # Sidebar filters
+        st.sidebar.title("Preferences")
         
-        # User preferences for features
-        st.sidebar.subheader("Feature Importance")
-        camera_weight = st.sidebar.slider("Camera", 0.0, 1.0, 0.15, 0.05)
-        battery_weight = st.sidebar.slider("Battery Life", 0.0, 1.0, 0.15, 0.05)
-        performance_weight = st.sidebar.slider("Performance", 0.0, 1.0, 0.2, 0.05)
-        display_weight = st.sidebar.slider("Display", 0.0, 1.0, 0.1, 0.05)
-        build_quality_weight = st.sidebar.slider("Build Quality", 0.0, 1.0, 0.1, 0.05)
-        value_weight = st.sidebar.slider("Value for Money", 0.0, 1.0, 0.2, 0.05)
-        price_weight = st.sidebar.slider("Price (Lower is Better)", 0.0, 1.0, 0.1, 0.05)
-        
-        # Normalize weights to sum to 1
-        total_weight = camera_weight + battery_weight + performance_weight + display_weight + build_quality_weight + value_weight + price_weight
-        
-        camera_weight = camera_weight / total_weight
-        battery_weight = battery_weight / total_weight
-        performance_weight = performance_weight / total_weight
-        display_weight = display_weight / total_weight
-        build_quality_weight = build_quality_weight / total_weight
-        value_weight = value_weight / total_weight
-        price_weight = price_weight / total_weight
-        
-        # Create feature preferences dictionary
-        feature_preferences = {
-            'camera': camera_weight,
-            'battery': battery_weight,
-            'performance': performance_weight,
-            'display': display_weight, 
-            'build_quality': build_quality_weight,
-            'value': value_weight,
-            'price': price_weight
-        }
-        
-        # Feature importance chart
-        feature_chart = visualization.create_feature_importance_chart(feature_preferences)
-        st.plotly_chart(feature_chart, use_container_width=True)
-        
-        # Additional filters
-        st.sidebar.subheader("Additional Filters")
-        
-        # Brand preference
+        # Brand preferences
         all_brands = sorted(combined_df['Brand'].unique())
-        selected_brands = st.sidebar.multiselect("Preferred Brands", all_brands, default=all_brands[:3])
+        selected_brands = st.sidebar.multiselect("Preferred Brands", all_brands, default=all_brands[:5])
         
-        # Price range
+        # Price range slider
         min_price = int(combined_df['Price'].min())
         max_price = int(combined_df['Price'].max())
-        price_range = st.sidebar.slider("Price Range (₹)", min_price, max_price, (min_price, max_price))
+        price_range = st.sidebar.slider("Budget Range (₹)", min_price, max_price, (min_price, max_price))
         
-        # RAM and Storage preference
-        all_ram = sorted(combined_df['RAM'].unique())
-        selected_ram = st.sidebar.multiselect("Minimum RAM", all_ram, default=all_ram[len(all_ram)//2:])
+        # Feature importance
+        st.sidebar.subheader("Feature Importance")
+        st.sidebar.write("Rate the importance of each feature (1-10):")
         
-        all_storage = sorted(combined_df['Storage'].unique())
-        selected_storage = st.sidebar.multiselect("Minimum Storage", all_storage, default=all_storage[len(all_storage)//2:])
+        camera_imp = st.sidebar.slider("📷 Camera", 1, 10, 5) / 10
+        battery_imp = st.sidebar.slider("🔋 Battery", 1, 10, 5) / 10
+        performance_imp = st.sidebar.slider("⚡ Performance", 1, 10, 5) / 10
+        display_imp = st.sidebar.slider("📱 Display", 1, 10, 5) / 10
+        build_quality_imp = st.sidebar.slider("🛠️ Build Quality", 1, 10, 5) / 10
+        value_imp = st.sidebar.slider("💰 Value for Money", 1, 10, 5) / 10
         
-        # Create filter dictionary
+        # Normalize weights to sum to 1
+        total_weight = camera_imp + battery_imp + performance_imp + display_imp + build_quality_imp + value_imp
+        
+        feature_preferences = {
+            'camera_sentiment': camera_imp / total_weight * 0.9,
+            'battery_sentiment': battery_imp / total_weight * 0.9,
+            'performance_sentiment': performance_imp / total_weight * 0.9,
+            'display_sentiment': display_imp / total_weight * 0.9,
+            'build_quality_sentiment': build_quality_imp / total_weight * 0.9,
+            'value_sentiment': value_imp / total_weight * 0.9,
+            'price': 0.1  # Always keep price as a factor
+        }
+        
+        # Other specifications
+        st.sidebar.subheader("Minimum Specifications")
+        min_ram_options = ["Any", "4GB", "6GB", "8GB", "12GB"]
+        min_ram = st.sidebar.selectbox("Minimum RAM", min_ram_options)
+        
+        min_storage_options = ["Any", "64GB", "128GB", "256GB", "512GB", "1TB"]
+        min_storage = st.sidebar.selectbox("Minimum Storage", min_storage_options)
+        
+        # Convert "Any" to None for filtering
+        min_ram = None if min_ram == "Any" else min_ram
+        min_storage = None if min_storage == "Any" else min_storage
+        
+        # Apply filters
         filters = {
             'brands': selected_brands,
             'min_price': price_range[0],
             'max_price': price_range[1],
-            'min_ram': selected_ram[0] if selected_ram else None,
-            'min_storage': selected_storage[0] if selected_storage else None
+            'min_ram': min_ram,
+            'min_storage': min_storage
         }
         
-        # Get personalized recommendations
-        recommended_phones = recommendation_engine.get_recommendations(
-            analyzed_df, feature_preferences, num_recommendations=10, filters=filters
-        )
+        # Get recommendations
+        with st.spinner("Generating recommendations..."):
+            recommendations = recommendation_engine.get_recommendations(
+                analyzed_df,
+                feature_preferences=feature_preferences,
+                num_recommendations=10,
+                filters=filters
+            )
         
-        # Display recommendations
-        if not recommended_phones.empty:
-            st.subheader("Your Personalized Recommendations")
-            
-            # Display recommendation chart
-            rec_chart = visualization.create_recommendation_bar_chart(recommended_phones)
-            if rec_chart:
-                st.plotly_chart(rec_chart, use_container_width=True)
-            
-            # Display detailed recommendations
-            for i, (_, phone) in enumerate(recommended_phones.iterrows()):
-                with st.expander(f"{i+1}. {phone['Brand']} {phone['Model']} ({phone['RAM']}, {phone['Storage']})"):
-                    col1, col2 = st.columns([1, 2])
-                    
-                    with col1:
-                        st.write(f"**Price:** ₹{phone['Price']:,.2f}")
-                        st.write(f"**Overall Score:** {phone['recommendation_score']:.2f}")
-                        st.write(f"**Battery:** {phone['Battery']}")
-                        st.write(f"**Camera:** {phone['Main_Camera']}")
-                    
-                    with col2:
-                        # Feature scores
-                        st.write("**Feature Sentiment Scores:**")
-                        feature_scores = {
-                            'Camera': phone.get('camera_sentiment', 0),
-                            'Battery': phone.get('battery_sentiment', 0),
-                            'Performance': phone.get('performance_sentiment', 0),
-                            'Display': phone.get('display_sentiment', 0),
-                            'Build Quality': phone.get('build_quality_sentiment', 0),
-                            'Value': phone.get('value_sentiment', 0)
-                        }
-                        
-                        feature_cols = st.columns(3)
-                        for j, (feature, score) in enumerate(feature_scores.items()):
-                            with feature_cols[j % 3]:
-                                sentiment_color = "#3CB371" if score > 0.05 else ("#FF6347" if score < -0.05 else "#FFD700")
-                                st.markdown(f"**{feature}:**")
-                                st.progress((score + 1) / 2)  # Convert -1 to 1 scale to 0 to 1 for progress bar
-                                st.markdown(f"<span style='color:{sentiment_color}'>{score:.2f}</span>", unsafe_allow_html=True)
-        else:
-            st.warning("No recommendations match your criteria. Try adjusting your filters.")
+        # Display feature importance visualization
+        col1, col2 = st.columns([1, 2])
         
-        # Show best value phones
-        st.subheader("Best Value Phones")
-        best_value_phones = recommendation_engine.get_best_value_phones(analyzed_df, num_recommendations=5)
+        with col1:
+            # Display feature importance chart
+            feature_importance_chart = visualization.create_feature_importance_chart(feature_preferences)
+            if feature_importance_chart:
+                st.plotly_chart(feature_importance_chart)
         
-        if not best_value_phones.empty:
-            best_value_cols = st.columns(len(best_value_phones))
-            
-            for i, (_, phone) in enumerate(best_value_phones.iterrows()):
-                with best_value_cols[i]:
-                    # Using Brand and Model instead of Product_Name
-                    st.subheader(f"{phone['Brand']} {phone['Model']}")
-                    st.write(f"**Price:** ₹{phone['Price']:,.2f}")
-                    st.write(f"**Value Score:** {phone['value_score']:.2f}")
-                    st.write(f"**RAM:** {phone['RAM']}")
-                    st.write(f"**Storage:** {phone['Storage']}")
-        else:
-            st.info("No best value phones found.")
+        with col2:
+            # Display recommendations summary
+            if recommendations.empty:
+                st.warning("No phones match your preferences. Try adjusting your filters.")
+            else:
+                st.subheader(f"Top {len(recommendations)} Recommendations")
+                st.write("Based on your preferences, here are your personalized smartphone recommendations:")
+        
+        # Display recommendations in a nice grid
+        if not recommendations.empty:
+            # Display each recommendation in a card
+            for i in range(0, len(recommendations), 2):
+                cols = st.columns(2)
+                
+                for j in range(2):
+                    idx = i + j
+                    if idx < len(recommendations):
+                        phone = recommendations.iloc[idx]
+                        with cols[j]:
+                            st.markdown(f"### {idx+1}. {phone['Brand']} {phone['Model']}")
+                            
+                            # Specifications
+                            specs_cols = st.columns(2)
+                            with specs_cols[0]:
+                                st.write(f"**RAM:** {phone['RAM']}")
+                                st.write(f"**Storage:** {phone['Storage']}")
+                                st.write(f"**Price:** ₹{phone['Price']:,.2f}")
+                            
+                            with specs_cols[1]:
+                                st.write(f"**Screen Size:** {phone['Screen_Size']}")
+                                st.write(f"**Battery:** {phone['Battery']}")
+                                st.write(f"**Camera:** {phone['Main_Camera']}")
+                            
+                            # Sentiment score
+                            sentiment_score = phone['Sentiment_Score']
+                            sentiment_category = "Positive" if sentiment_score > 0.05 else ("Negative" if sentiment_score < -0.05 else "Neutral")
+                            sentiment_color = "#3CB371" if sentiment_score > 0.05 else ("#FF6347" if sentiment_score < -0.05 else "#FFD700")
+                            
+                            st.write("**User Sentiment:**")
+                            st.progress((sentiment_score + 1) / 2)  # Convert -1 to 1 scale to 0 to 1 for progress bar
+                            st.markdown(f"<span style='color:{sentiment_color}'>{sentiment_category}</span> (Score: {sentiment_score:.2f})", unsafe_allow_html=True)
+                            
+                            st.markdown("---")
 
 # Run the app
 if __name__ == "__main__":
