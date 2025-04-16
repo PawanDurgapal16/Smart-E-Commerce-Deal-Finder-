@@ -532,6 +532,39 @@ def main():
             else:
                 st.warning("Price data not available for this phone.")
             
+            # Show sentiment-based feature analysis for the selected phone
+            st.subheader("Feature Analysis")
+            
+            # Get sentiment data for this phone
+            sentiment_data = sentiment_analyzer.get_phone_sentiment_summary(
+                selected_phone_id, analyzed_df
+            )
+            
+            if sentiment_data and 'features' in sentiment_data:
+                # Create feature analysis display
+                feature_cols = st.columns(3)
+                
+                features = sentiment_data['features']
+                feature_names = {
+                    'camera': '📷 Camera',
+                    'battery': '🔋 Battery',
+                    'performance': '⚡ Performance',
+                    'display': '📱 Display',
+                    'build_quality': '🛠️ Build Quality',
+                    'value': '💰 Value for Money'
+                }
+                
+                for i, (feature, score) in enumerate(features.items()):
+                    with feature_cols[i % 3]:
+                        sentiment_category = "Positive" if score > 0.05 else ("Negative" if score < -0.05 else "Neutral")
+                        sentiment_color = "#3CB371" if score > 0.05 else ("#FF6347" if score < -0.05 else "#FFD700")
+                        
+                        st.markdown(f"**{feature_names.get(feature, feature)}**")
+                        st.progress((score + 1) / 2)  # Convert -1 to 1 scale to 0 to 1 for progress bar
+                        st.markdown(f"<span style='color:{sentiment_color}'>{sentiment_category}</span> (Score: {score:.2f})", unsafe_allow_html=True)
+            else:
+                st.info("Feature sentiment analysis not available for this phone.")
+                
             # Platform discount comparison
             st.subheader("Platform Discount Comparison")
             platform_discount_chart = visualization.create_platform_discount_comparison(combined_df)
@@ -559,25 +592,37 @@ def main():
         st.sidebar.subheader("Feature Importance")
         st.sidebar.write("Rate the importance of each feature (1-10):")
         
-        camera_imp = st.sidebar.slider("📷 Camera", 1, 10, 5) / 10
-        battery_imp = st.sidebar.slider("🔋 Battery", 1, 10, 5) / 10
-        performance_imp = st.sidebar.slider("⚡ Performance", 1, 10, 5) / 10
-        display_imp = st.sidebar.slider("📱 Display", 1, 10, 5) / 10
-        build_quality_imp = st.sidebar.slider("🛠️ Build Quality", 1, 10, 5) / 10
-        value_imp = st.sidebar.slider("💰 Value for Money", 1, 10, 5) / 10
+        camera_imp = st.sidebar.slider("📷 Camera", 1, 10, 5) 
+        battery_imp = st.sidebar.slider("🔋 Battery", 1, 10, 5)
+        performance_imp = st.sidebar.slider("⚡ Performance", 1, 10, 5)
+        display_imp = st.sidebar.slider("📱 Display", 1, 10, 5)
+        build_quality_imp = st.sidebar.slider("🛠️ Build Quality", 1, 10, 5)
+        value_imp = st.sidebar.slider("💰 Value for Money", 1, 10, 5)
         
         # Normalize weights to sum to 1
         total_weight = camera_imp + battery_imp + performance_imp + display_imp + build_quality_imp + value_imp
         
-        feature_preferences = {
-            'camera_sentiment': camera_imp / total_weight * 0.9,
-            'battery_sentiment': battery_imp / total_weight * 0.9,
-            'performance_sentiment': performance_imp / total_weight * 0.9,
-            'display_sentiment': display_imp / total_weight * 0.9,
-            'build_quality_sentiment': build_quality_imp / total_weight * 0.9,
-            'value_sentiment': value_imp / total_weight * 0.9,
-            'price': 0.1  # Always keep price as a factor
-        }
+        if total_weight > 0:  # Avoid division by zero
+            feature_preferences = {
+                'camera_sentiment': (camera_imp / total_weight) * 0.9,
+                'battery_sentiment': (battery_imp / total_weight) * 0.9,
+                'performance_sentiment': (performance_imp / total_weight) * 0.9,
+                'display_sentiment': (display_imp / total_weight) * 0.9,
+                'build_quality_sentiment': (build_quality_imp / total_weight) * 0.9,
+                'value_sentiment': (value_imp / total_weight) * 0.9,
+                'price': 0.1  # Always keep price as a factor
+            }
+        else:
+            # Default weights if all sliders are set to minimum
+            feature_preferences = {
+                'camera_sentiment': 0.15,
+                'battery_sentiment': 0.15,
+                'performance_sentiment': 0.15,
+                'display_sentiment': 0.15,
+                'build_quality_sentiment': 0.15,
+                'value_sentiment': 0.15,
+                'price': 0.1
+            }
         
         # Other specifications
         st.sidebar.subheader("Minimum Specifications")

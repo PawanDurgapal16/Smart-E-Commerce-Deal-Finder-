@@ -49,9 +49,13 @@ def calculate_recommendation_score(analyzed_df, preferences=None):
     
     # Use default or custom feature importance weights
     weights = create_feature_importance()
-    if preferences:
+    
+    # Override with custom preferences if provided
+    if preferences and isinstance(preferences, dict):
+        # Log preferences for debugging
+        print(f"Applying custom preferences: {preferences}")
         for key, value in preferences.items():
-            if key in weights:
+            if key in weights and isinstance(value, (int, float)):
                 weights[key] = value
     
     # Calculate weighted score
