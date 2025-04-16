@@ -101,17 +101,11 @@ def get_feature_sentiments(review):
     
     results = {}
     
-    # Use a simple sentence tokenizer as a fallback for NLTK's tokenizer
-    try:
-        # Attempt to use NLTK's sentence tokenizer
-        sentences = nltk.sent_tokenize(review)
-    except Exception as e:
-        # Log the specific error for troubleshooting
-        print(f"NLTK tokenization failed: {e}. Using fallback tokenizer.")
-        # Fallback to simple period-based splitting if NLTK tokenizer fails
-        sentences = [s.strip() for s in re.split(r'[.!?]+', review) if s.strip()]
-        if not sentences:  # If splitting produced no sentences, treat the whole review as one sentence
-            sentences = [review] if review.strip() else []
+    # Always use the reliable split method for consistent behavior
+    # Split by sentence ending punctuation - properly handles reviews with multiple sentences
+    sentences = [s.strip() for s in re.split(r'[.!?]+', review) if s.strip()]
+    if not sentences:  # If splitting produced no sentences, treat the whole review as one sentence
+        sentences = [review] if review.strip() else []
     
     for feature, pattern in features.items():
         feature_sentences = []
@@ -195,6 +189,21 @@ def get_phone_sentiment_summary(phone_id, analyzed_df):
         negative_indices = phone_data[phone_data['Sentiment_Score'] < -0.5].sort_values('Sentiment_Score', ascending=True).index[:5]
         negative_reviews = phone_data.loc[negative_indices, 'Reviews'].tolist()
     
+    # Process reviews to separate by sentence
+    processed_positive_reviews = []
+    processed_negative_reviews = []
+    
+    # Split reviews into individual sentences
+    for review in positive_reviews:
+        if isinstance(review, str):
+            sentences = [s.strip() for s in re.split(r'[.!?]+', review) if s.strip()]
+            processed_positive_reviews.extend(sentences)
+    
+    for review in negative_reviews:
+        if isinstance(review, str):
+            sentences = [s.strip() for s in re.split(r'[.!?]+', review) if s.strip()]
+            processed_negative_reviews.extend(sentences)
+    
     return {
         'overall': {
             'positive': positive_percentage,
@@ -203,6 +212,6 @@ def get_phone_sentiment_summary(phone_id, analyzed_df):
             'total_reviews': total_reviews
         },
         'features': feature_scores,
-        'positive_reviews': positive_reviews,
-        'negative_reviews': negative_reviews
+        'positive_reviews': processed_positive_reviews[:10],  # Return top 10 sentences
+        'negative_reviews': processed_negative_reviews[:10]   # Return top 10 sentences
     }

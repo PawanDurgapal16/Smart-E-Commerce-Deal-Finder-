@@ -94,90 +94,271 @@ def main():
         if unique_phones.empty:
             st.warning("No phones match your filter criteria. Please adjust the filters.")
         else:
-            # Create a dropdown to select phones
-            selected_phone_option = st.selectbox(
-                "Select a phone to compare:",
-                unique_phones['Brand'] + ' ' + unique_phones['Model'] + ' (' + unique_phones['RAM'] + ', ' + unique_phones['Storage'] + ')'
+            # Create a radio option to choose comparison mode
+            comparison_mode = st.radio(
+                "Select comparison mode:",
+                ["Single Phone Analysis", "Compare Two Phones"]
             )
             
-            # Get the product ID from the selected option
-            selected_index = unique_phones.index[
-                (unique_phones['Brand'] + ' ' + unique_phones['Model'] + ' (' + unique_phones['RAM'] + ', ' + unique_phones['Storage'] + ')') == selected_phone_option
-            ].tolist()[0]
-            selected_phone_id = unique_phones.loc[selected_index, 'Product_ID']
-            
-            # Get price comparison data
-            price_data = data_processor.get_price_comparison(
-                selected_phone_id, flipkart_df, amazon_df, cashify_df
-            )
-            
-            # Display comparison results
-            if price_data:
-                # Create and display price comparison chart
-                price_chart = visualization.create_price_comparison_chart(price_data)
-                if price_chart:
-                    st.plotly_chart(price_chart, use_container_width=True)
-                
-                # Display platform with lowest price
-                min_price_platform = min(price_data, key=lambda x: x['current_price'])
-                
-                st.success(f"**Best Deal:** {min_price_platform['platform']} offers the lowest price at "
-                          f"₹{min_price_platform['current_price']:,.2f} "
-                          f"({min_price_platform['discount']:.1f}% off)")
-                
-                # Create columns for detailed comparison
-                cols = st.columns(len(price_data))
-                
-                for i, platform_data in enumerate(price_data):
-                    with cols[i]:
-                        st.subheader(platform_data['platform'])
-                        st.write(f"**Original Price:** ₹{platform_data['original_price']:,.2f}")
-                        st.write(f"**Current Price:** ₹{platform_data['current_price']:,.2f}")
-                        st.write(f"**Discount:** {platform_data['discount']:.1f}%")
-                
-                # Display detailed phone information
-                st.subheader("Phone Specifications")
-                phone_details = data_processor.get_phone_details(selected_phone_id, combined_df)
-                
-                if not phone_details.empty:
-                    specs = phone_details.iloc[0]
-                    
-                    spec_cols = st.columns(3)
-                    with spec_cols[0]:
-                        st.write(f"**Brand:** {specs['Brand']}")
-                        st.write(f"**Model:** {specs['Model']}")
-                        st.write(f"**RAM:** {specs['RAM']}")
-                        st.write(f"**Storage:** {specs['Storage']}")
-                    
-                    with spec_cols[1]:
-                        st.write(f"**Screen Size:** {specs['Screen_Size']}")
-                        st.write(f"**Battery:** {specs['Battery']}")
-                        st.write(f"**Color:** {specs['Color']}")
-                    
-                    with spec_cols[2]:
-                        st.write(f"**Main Camera:** {specs['Main_Camera']}")
-                        st.write(f"**Charging:** {specs['Charging']}")
-                
-                # Show similar phones
-                st.subheader("Similar Phones")
-                similar_phones = recommendation_engine.get_similar_phones(
-                    selected_phone_id, analyzed_df, num_recommendations=5
+            if comparison_mode == "Single Phone Analysis":
+                # Create a dropdown to select phones
+                selected_phone_option = st.selectbox(
+                    "Select a phone to analyze:",
+                    unique_phones['Brand'] + ' ' + unique_phones['Model'] + ' (' + unique_phones['RAM'] + ', ' + unique_phones['Storage'] + ')'
                 )
                 
-                if not similar_phones.empty:
-                    similar_cols = st.columns(len(similar_phones))
+                # Get the product ID from the selected option
+                selected_index = unique_phones.index[
+                    (unique_phones['Brand'] + ' ' + unique_phones['Model'] + ' (' + unique_phones['RAM'] + ', ' + unique_phones['Storage'] + ')') == selected_phone_option
+                ].tolist()[0]
+                selected_phone_id = unique_phones.loc[selected_index, 'Product_ID']
+                
+                # Get price comparison data
+                price_data = data_processor.get_price_comparison(
+                    selected_phone_id, flipkart_df, amazon_df, cashify_df
+                )
+                
+                # Display comparison results
+                if price_data:
+                    # Create and display price comparison chart
+                    price_chart = visualization.create_price_comparison_chart(price_data)
+                    if price_chart:
+                        st.plotly_chart(price_chart, use_container_width=True)
                     
-                    for i, (_, phone) in enumerate(similar_phones.iterrows()):
-                        with similar_cols[i]:
-                            # Using Brand and Model instead of Product_Name
-                            st.write(f"**{phone['Brand']} {phone['Model']}**")
-                            st.write(f"RAM: {phone['RAM']}")
-                            st.write(f"Storage: {phone['Storage']}")
-                            st.write(f"Price: ₹{phone['Price']:,.2f}")
+                    # Display platform with lowest price
+                    min_price_platform = min(price_data, key=lambda x: x['current_price'])
+                    
+                    st.success(f"**Best Deal:** {min_price_platform['platform']} offers the lowest price at "
+                              f"₹{min_price_platform['current_price']:,.2f} "
+                              f"({min_price_platform['discount']:.1f}% off)")
+                    
+                    # Create columns for detailed comparison
+                    cols = st.columns(len(price_data))
+                    
+                    for i, platform_data in enumerate(price_data):
+                        with cols[i]:
+                            st.subheader(platform_data['platform'])
+                            st.write(f"**Original Price:** ₹{platform_data['original_price']:,.2f}")
+                            st.write(f"**Current Price:** ₹{platform_data['current_price']:,.2f}")
+                            st.write(f"**Discount:** {platform_data['discount']:.1f}%")
+                    
+                    # Display detailed phone information
+                    st.subheader("Phone Specifications")
+                    phone_details = data_processor.get_phone_details(selected_phone_id, combined_df)
+                    
+                    if not phone_details.empty:
+                        specs = phone_details.iloc[0]
+                        
+                        spec_cols = st.columns(3)
+                        with spec_cols[0]:
+                            st.write(f"**Brand:** {specs['Brand']}")
+                            st.write(f"**Model:** {specs['Model']}")
+                            st.write(f"**RAM:** {specs['RAM']}")
+                            st.write(f"**Storage:** {specs['Storage']}")
+                        
+                        with spec_cols[1]:
+                            st.write(f"**Screen Size:** {specs['Screen_Size']}")
+                            st.write(f"**Battery:** {specs['Battery']}")
+                            st.write(f"**Color:** {specs['Color']}")
+                        
+                        with spec_cols[2]:
+                            st.write(f"**Main Camera:** {specs['Main_Camera']}")
+                            st.write(f"**Charging:** {specs['Charging']}")
+                    
+                    # Show similar phones
+                    st.subheader("Similar Phones")
+                    similar_phones = recommendation_engine.get_similar_phones(
+                        selected_phone_id, analyzed_df, num_recommendations=5
+                    )
+                    
+                    if not similar_phones.empty:
+                        similar_cols = st.columns(len(similar_phones))
+                        
+                        for i, (_, phone) in enumerate(similar_phones.iterrows()):
+                            with similar_cols[i]:
+                                # Using Brand and Model instead of Product_Name
+                                st.write(f"**{phone['Brand']} {phone['Model']}**")
+                                st.write(f"RAM: {phone['RAM']}")
+                                st.write(f"Storage: {phone['Storage']}")
+                                st.write(f"Price: ₹{phone['Price']:,.2f}")
+                    else:
+                        st.info("No similar phones found.")
                 else:
-                    st.info("No similar phones found.")
-            else:
-                st.warning("Price comparison data not available for this phone.")
+                    st.warning("Price comparison data not available for this phone.")
+            
+            else:  # Compare Two Phones mode
+                # Create two columns for phone selection
+                col1, col2 = st.columns(2)
+                
+                with col1:
+                    st.subheader("Phone 1")
+                    phone1_option = st.selectbox(
+                        "Select first phone:",
+                        unique_phones['Brand'] + ' ' + unique_phones['Model'] + ' (' + unique_phones['RAM'] + ', ' + unique_phones['Storage'] + ')',
+                        key="phone1"
+                    )
+                    # Get the product ID for phone 1
+                    phone1_index = unique_phones.index[
+                        (unique_phones['Brand'] + ' ' + unique_phones['Model'] + ' (' + unique_phones['RAM'] + ', ' + unique_phones['Storage'] + ')') == phone1_option
+                    ].tolist()[0]
+                    phone1_id = unique_phones.loc[phone1_index, 'Product_ID']
+                
+                with col2:
+                    st.subheader("Phone 2")
+                    # Filter out the first phone from options for the second dropdown
+                    remaining_phones = unique_phones[unique_phones['Product_ID'] != phone1_id]
+                    phone2_option = st.selectbox(
+                        "Select second phone:",
+                        remaining_phones['Brand'] + ' ' + remaining_phones['Model'] + ' (' + remaining_phones['RAM'] + ', ' + remaining_phones['Storage'] + ')',
+                        key="phone2"
+                    )
+                    # Get the product ID for phone 2
+                    phone2_index = remaining_phones.index[
+                        (remaining_phones['Brand'] + ' ' + remaining_phones['Model'] + ' (' + remaining_phones['RAM'] + ', ' + remaining_phones['Storage'] + ')') == phone2_option
+                    ].tolist()[0]
+                    phone2_id = remaining_phones.loc[phone2_index, 'Product_ID']
+                
+                # Get details for both phones
+                phone1_details = data_processor.get_phone_details(phone1_id, combined_df).iloc[0]
+                phone2_details = data_processor.get_phone_details(phone2_id, combined_df).iloc[0]
+                
+                # Get price data for both phones
+                phone1_price_data = data_processor.get_price_comparison(phone1_id, flipkart_df, amazon_df, cashify_df)
+                phone2_price_data = data_processor.get_price_comparison(phone2_id, flipkart_df, amazon_df, cashify_df)
+                
+                # Display side-by-side comparison
+                st.subheader("Price Comparison")
+                
+                # Calculate the lowest prices for each phone
+                phone1_min_price = min(phone1_price_data, key=lambda x: x['current_price'])
+                phone2_min_price = min(phone2_price_data, key=lambda x: x['current_price'])
+                
+                price_cols = st.columns(2)
+                with price_cols[0]:
+                    st.write(f"**Best Price for {phone1_details['Brand']} {phone1_details['Model']}:**")
+                    st.write(f"₹{phone1_min_price['current_price']:,.2f} on {phone1_min_price['platform']}")
+                    st.write(f"Discount: {phone1_min_price['discount']:.1f}%")
+                
+                with price_cols[1]:
+                    st.write(f"**Best Price for {phone2_details['Brand']} {phone2_details['Model']}:**")
+                    st.write(f"₹{phone2_min_price['current_price']:,.2f} on {phone2_min_price['platform']}")
+                    st.write(f"Discount: {phone2_min_price['discount']:.1f}%")
+                
+                # Specifications comparison
+                st.subheader("Specifications Comparison")
+                
+                # Create a DataFrame for easy comparison
+                specs_comparison = pd.DataFrame({
+                    'Specification': ['Brand', 'Model', 'RAM', 'Storage', 'Screen Size', 'Battery', 'Main Camera', 'Charging', 'Price'],
+                    'Phone 1': [
+                        phone1_details['Brand'],
+                        phone1_details['Model'],
+                        phone1_details['RAM'],
+                        phone1_details['Storage'],
+                        phone1_details['Screen_Size'],
+                        phone1_details['Battery'],
+                        phone1_details['Main_Camera'],
+                        phone1_details['Charging'],
+                        f"₹{phone1_min_price['current_price']:,.2f}"
+                    ],
+                    'Phone 2': [
+                        phone2_details['Brand'],
+                        phone2_details['Model'],
+                        phone2_details['RAM'],
+                        phone2_details['Storage'],
+                        phone2_details['Screen_Size'],
+                        phone2_details['Battery'],
+                        phone2_details['Main_Camera'],
+                        phone2_details['Charging'],
+                        f"₹{phone2_min_price['current_price']:,.2f}"
+                    ]
+                })
+                
+                # Highlight differences
+                def highlight_diff(row):
+                    styles = [''] * len(row)
+                    if row['Phone 1'] != row['Phone 2']:
+                        styles[1] = 'background-color: #ffdddd'  # Light red for Phone 1
+                        styles[2] = 'background-color: #ddffdd'  # Light green for Phone 2
+                    return styles
+                
+                # Display the styled comparison table
+                st.dataframe(specs_comparison.style.apply(highlight_diff, axis=1), use_container_width=True)
+                
+                # Value for money analysis
+                price_diff = abs(phone1_min_price['current_price'] - phone2_min_price['current_price'])
+                price_diff_percent = price_diff / max(phone1_min_price['current_price'], phone2_min_price['current_price']) * 100
+                
+                if price_diff_percent > 5:
+                    if phone1_min_price['current_price'] < phone2_min_price['current_price']:
+                        st.info(f"💡 **Value Analysis:** {phone1_details['Brand']} {phone1_details['Model']} is ₹{price_diff:,.2f} ({price_diff_percent:.1f}%) cheaper than {phone2_details['Brand']} {phone2_details['Model']}.")
+                    else:
+                        st.info(f"💡 **Value Analysis:** {phone2_details['Brand']} {phone2_details['Model']} is ₹{price_diff:,.2f} ({price_diff_percent:.1f}%) cheaper than {phone1_details['Brand']} {phone1_details['Model']}.")
+                else:
+                    st.info("💡 **Value Analysis:** Both phones are priced similarly (within 5% difference).")
+                
+                # Get sentiment analysis for both phones if available
+                phone1_sentiment = sentiment_analyzer.get_phone_sentiment_summary(phone1_id, analyzed_df)
+                phone2_sentiment = sentiment_analyzer.get_phone_sentiment_summary(phone2_id, analyzed_df)
+                
+                if phone1_sentiment and phone2_sentiment:
+                    st.subheader("Review Sentiment Comparison")
+                    
+                    # Create feature comparison dataframe
+                    feature_comparison = pd.DataFrame({
+                        'Feature': list(phone1_sentiment['features'].keys()),
+                        f"{phone1_details['Brand']} {phone1_details['Model']}": list(phone1_sentiment['features'].values()),
+                        f"{phone2_details['Brand']} {phone2_details['Model']}": list(phone2_sentiment['features'].values())
+                    })
+                    
+                    # Convert sentiment scores to 0-10 scale for better visualization
+                    feature_comparison[f"{phone1_details['Brand']} {phone1_details['Model']}"] = ((feature_comparison[f"{phone1_details['Brand']} {phone1_details['Model']}"] + 1) / 2) * 10
+                    feature_comparison[f"{phone2_details['Brand']} {phone2_details['Model']}"] = ((feature_comparison[f"{phone2_details['Brand']} {phone2_details['Model']}"] + 1) / 2) * 10
+                    
+                    # Create a bar chart comparing features
+                    feature_chart = px.bar(
+                        feature_comparison,
+                        x='Feature',
+                        y=[f"{phone1_details['Brand']} {phone1_details['Model']}", f"{phone2_details['Brand']} {phone2_details['Model']}"],
+                        barmode='group',
+                        title="Feature Sentiment Comparison (Higher is Better)",
+                        labels={'value': 'Sentiment Score (0-10)', 'variable': 'Phone'}
+                    )
+                    
+                    st.plotly_chart(feature_chart, use_container_width=True)
+                    
+                    # Overall comparison text
+                    phone1_positive = phone1_sentiment['overall']['positive']
+                    phone2_positive = phone2_sentiment['overall']['positive']
+                    
+                    if abs(phone1_positive - phone2_positive) > 10:
+                        if phone1_positive > phone2_positive:
+                            st.success(f"🏆 **User Satisfaction:** {phone1_details['Brand']} {phone1_details['Model']} has {phone1_positive:.1f}% positive reviews compared to {phone2_positive:.1f}% for {phone2_details['Brand']} {phone2_details['Model']}.")
+                        else:
+                            st.success(f"🏆 **User Satisfaction:** {phone2_details['Brand']} {phone2_details['Model']} has {phone2_positive:.1f}% positive reviews compared to {phone1_positive:.1f}% for {phone1_details['Brand']} {phone1_details['Model']}.")
+                    else:
+                        st.success("🏆 **User Satisfaction:** Both phones have similar user satisfaction ratings.")
+                        
+                # Final recommendation
+                st.subheader("Recommendation")
+                if phone1_sentiment and phone2_sentiment:
+                    # Calculate a simple score based on price and sentiment
+                    phone1_score = (phone1_sentiment['overall']['positive'] / 100) / (phone1_min_price['current_price'] / 10000)
+                    phone2_score = (phone2_sentiment['overall']['positive'] / 100) / (phone2_min_price['current_price'] / 10000)
+                    
+                    if phone1_score > phone2_score * 1.2:
+                        st.info(f"Based on price and user reviews, **{phone1_details['Brand']} {phone1_details['Model']}** offers better overall value.")
+                    elif phone2_score > phone1_score * 1.2:
+                        st.info(f"Based on price and user reviews, **{phone2_details['Brand']} {phone2_details['Model']}** offers better overall value.")
+                    else:
+                        st.info("Both phones offer similar value. Choose based on your preference for specific features.")
+                else:
+                    if phone1_min_price['current_price'] < phone2_min_price['current_price'] * 0.8:
+                        st.info(f"Based on price alone, **{phone1_details['Brand']} {phone1_details['Model']}** appears to offer better value.")
+                    elif phone2_min_price['current_price'] < phone1_min_price['current_price'] * 0.8:
+                        st.info(f"Based on price alone, **{phone2_details['Brand']} {phone2_details['Model']}** appears to offer better value.")
+                    else:
+                        st.info("Both phones are priced similarly. Choose based on your preference for specific features.")
     
     # SENTIMENT ANALYSIS PAGE
     elif app_mode == "Sentiment Analysis":
