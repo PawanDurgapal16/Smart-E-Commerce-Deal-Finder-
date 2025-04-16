@@ -429,25 +429,166 @@ def main():
                         st.progress((score + 1) / 2)  # Convert -1 to 1 scale to 0 to 1 for progress bar
                         st.markdown(f"<span style='color:{sentiment_color}'>{sentiment_category}</span> (Score: {score:.2f})", unsafe_allow_html=True)
                 
-                # Display sample reviews
-                st.subheader("Sample Reviews")
-                review_tabs = st.tabs(["Positive Reviews", "Negative Reviews"])
+                # Display sample reviews with metadata
+                st.subheader("Review Analysis")
                 
+                # Create three tabs for positive, negative, and sentiment breakdown
+                review_tabs = st.tabs(["Positive Reviews", "Negative Reviews", "Sentiment Detail"])
+                
+                # Import sentiment_analyzer for the analyze_sentiment function if needed
+                from sentiment_analyzer import analyze_sentiment
+                
+                # Tab 1: Positive Reviews
                 with review_tabs[0]:
                     if sentiment_data['positive_reviews']:
+                        st.markdown(f"**Top Positive Comments** ({len(sentiment_data['positive_reviews'])} sentences found)")
                         for i, review in enumerate(sentiment_data['positive_reviews'][:5], 1):
-                            st.markdown(f"**Review {i}:**")
-                            st.info(review)
+                            # Get sentiment score
+                            sentiment_result = analyze_sentiment(review)
+                            score = sentiment_result['compound']
+                            score_display = round(score * 100)
+                            
+                            # Define feature keywords for tagging
+                            feature_keywords = {
+                                '📷 Camera': ['camera', 'photo', 'picture', 'image', 'lens', 'photography'],
+                                '🔋 Battery': ['battery', 'charge', 'power', 'charging', 'life', 'runtime'],
+                                '⚡ Performance': ['fast', 'speed', 'performance', 'processor', 'smooth', 'responsive'],
+                                '📱 Display': ['display', 'screen', 'resolution', 'brightness', 'amoled', 'lcd', 'color'],
+                                '🛠️ Build': ['quality', 'build', 'design', 'durability', 'sturdy', 'premium', 'feel'],
+                                '💰 Value': ['price', 'value', 'worth', 'cost', 'affordable']
+                            }
+                            
+                            # Find relevant feature tags
+                            feature_tags = []
+                            lower_review = review.lower()
+                            
+                            for tag, keywords in feature_keywords.items():
+                                if any(word in lower_review for word in keywords):
+                                    feature_tags.append(tag)
+                            
+                            feature_string = ", ".join(feature_tags) if feature_tags else "General"
+                            
+                            # Display review with sentiment score and tags
+                            st.info(f"{review}")
+                            col1, col2 = st.columns([1, 3])
+                            with col1:
+                                st.markdown(f"**Sentiment: +{score_display}%**")
+                            with col2:
+                                st.markdown(f"**Tags: {feature_string}**")
+                            st.markdown("---")
                     else:
                         st.info("No positive reviews found.")
                 
+                # Tab 2: Negative Reviews
                 with review_tabs[1]:
                     if sentiment_data['negative_reviews']:
+                        st.markdown(f"**Top Concerns** ({len(sentiment_data['negative_reviews'])} sentences found)")
                         for i, review in enumerate(sentiment_data['negative_reviews'][:5], 1):
-                            st.markdown(f"**Review {i}:**")
-                            st.error(review)
+                            # Get sentiment score
+                            sentiment_result = analyze_sentiment(review)
+                            score = sentiment_result['compound']
+                            score_display = round(abs(score) * 100)
+                            
+                            # Define feature keywords for tagging
+                            feature_keywords = {
+                                '📷 Camera': ['camera', 'photo', 'picture', 'image', 'lens', 'photography'],
+                                '🔋 Battery': ['battery', 'charge', 'power', 'charging', 'life', 'runtime'],
+                                '⚡ Performance': ['slow', 'lag', 'speed', 'performance', 'processor', 'sluggish', 'freeze'],
+                                '📱 Display': ['display', 'screen', 'resolution', 'brightness', 'amoled', 'lcd', 'color'],
+                                '🛠️ Build': ['quality', 'build', 'design', 'durability', 'flimsy', 'break', 'cheap'],
+                                '💰 Value': ['price', 'value', 'worth', 'cost', 'expensive', 'overpriced']
+                            }
+                            
+                            # Find relevant feature tags
+                            feature_tags = []
+                            lower_review = review.lower()
+                            
+                            for tag, keywords in feature_keywords.items():
+                                if any(word in lower_review for word in keywords):
+                                    feature_tags.append(tag)
+                            
+                            feature_string = ", ".join(feature_tags) if feature_tags else "General"
+                            
+                            # Display review with sentiment score and tags
+                            st.error(f"{review}")
+                            col1, col2 = st.columns([1, 3])
+                            with col1:
+                                st.markdown(f"**Sentiment: -{score_display}%**")
+                            with col2:
+                                st.markdown(f"**Tags: {feature_string}**")
+                            st.markdown("---")
                     else:
                         st.info("No negative reviews found.")
+                
+                # Tab 3: Sentiment Breakdown
+                with review_tabs[2]:
+                    # Show a bar chart of review count by feature
+                    st.subheader("Review Distribution by Feature")
+                    
+                    # Count how many reviews mention each feature
+                    feature_counts = {
+                        "Camera": 0,
+                        "Battery": 0,
+                        "Performance": 0,
+                        "Display": 0,
+                        "Build Quality": 0,
+                        "Value": 0,
+                        "General": 0
+                    }
+                    
+                    # Count feature mentions in positive reviews
+                    for review in sentiment_data['positive_reviews'] + sentiment_data['negative_reviews']:
+                        lower_review = review.lower()
+                        feature_found = False
+                        if any(word in lower_review for word in ['camera', 'photo', 'picture', 'image']):
+                            feature_counts["Camera"] += 1
+                            feature_found = True
+                        if any(word in lower_review for word in ['battery', 'charge', 'power']):
+                            feature_counts["Battery"] += 1
+                            feature_found = True
+                        if any(word in lower_review for word in ['fast', 'slow', 'speed', 'performance', 'processor']):
+                            feature_counts["Performance"] += 1
+                            feature_found = True
+                        if any(word in lower_review for word in ['display', 'screen', 'resolution']):
+                            feature_counts["Display"] += 1
+                            feature_found = True
+                        if any(word in lower_review for word in ['quality', 'build', 'design', 'durability']):
+                            feature_counts["Build Quality"] += 1
+                            feature_found = True
+                        if any(word in lower_review for word in ['price', 'value', 'worth', 'cost', 'expensive']):
+                            feature_counts["Value"] += 1
+                            feature_found = True
+                        if not feature_found:
+                            feature_counts["General"] += 1
+                    
+                    # Create a DataFrame for the chart
+                    import pandas as pd
+                    import plotly.express as px
+                    
+                    feature_df = pd.DataFrame({
+                        'Feature': list(feature_counts.keys()),
+                        'Review Count': list(feature_counts.values())
+                    })
+                    
+                    # Filter out empty features
+                    feature_df = feature_df[feature_df['Review Count'] > 0]
+                    
+                    # Sort by count
+                    feature_df = feature_df.sort_values('Review Count', ascending=False)
+                    
+                    # Create a bar chart
+                    if not feature_df.empty:
+                        fig = px.bar(
+                            feature_df, 
+                            x='Feature', 
+                            y='Review Count',
+                            color='Feature',
+                            title="Number of Review Sentences by Feature",
+                            color_discrete_sequence=px.colors.qualitative.Set3
+                        )
+                        st.plotly_chart(fig, use_container_width=True)
+                    else:
+                        st.info("No feature-specific review data available.")
             else:
                 st.warning("Sentiment data not available for this phone.")
     

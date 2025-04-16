@@ -151,6 +151,11 @@ def analyze_reviews(combined_df):
 def get_phone_sentiment_summary(phone_id, analyzed_df):
     """
     Generate a sentiment summary for a specific phone
+    
+    This function takes a phone ID and analyzes all reviews for that phone,
+    breaking them down into individual sentences and categorizing them as
+    positive or negative. It also identifies which feature each review
+    sentence is likely referring to.
     """
     phone_data = analyzed_df[analyzed_df['Product_ID'] == phone_id]
     
@@ -164,26 +169,70 @@ def get_phone_sentiment_summary(phone_id, analyzed_df):
     # Get all reviews
     all_reviews = phone_data['Reviews'].tolist()
     
+    # Set of review keywords for feature identification
+    feature_keywords = {
+        'camera': ['camera', 'photo', 'picture', 'image', 'lens', 'photography'],
+        'battery': ['battery', 'charge', 'power', 'charging', 'life', 'runtime'],
+        'performance': ['fast', 'slow', 'speed', 'performance', 'processor', 'lag', 'smooth', 'responsive'],
+        'display': ['display', 'screen', 'resolution', 'brightness', 'amoled', 'lcd', 'color'],
+        'build_quality': ['build', 'quality', 'design', 'durability', 'sturdy', 'premium', 'feel'],
+        'value': ['price', 'value', 'worth', 'cost', 'expensive', 'cheap', 'affordable']
+    }
+    
+    # Track feature mentions for analysis
+    feature_mentions = {
+        'camera': {'positive': 0, 'negative': 0},
+        'battery': {'positive': 0, 'negative': 0},
+        'performance': {'positive': 0, 'negative': 0},
+        'display': {'positive': 0, 'negative': 0},
+        'build_quality': {'positive': 0, 'negative': 0},
+        'value': {'positive': 0, 'negative': 0},
+        'general': {'positive': 0, 'negative': 0}
+    }
+    
     # Process each review into sentences and analyze sentiment for each sentence
     for review in all_reviews:
         if isinstance(review, str):
-            # Split review into sentences
-            sentences = [s.strip() for s in re.split(r'[.!?]+', review) if s.strip()]
+            # Split review into sentences - use a better regex pattern to handle different punctuation
+            sentences = [s.strip() for s in re.split(r'(?<=[.!?])\s+', review) if s.strip()]
+            
+            # If no sentences were found (no proper punctuation), treat the whole review as one sentence
+            if not sentences and review.strip():
+                sentences = [review.strip()]
             
             # Analyze sentiment for each sentence
             for sentence in sentences:
                 if len(sentence) < 5:  # Skip very short fragments
                     continue
-                    
-                sentiment_score = analyze_sentiment(sentence)['compound']
                 
-                # Add to appropriate list based on sentiment
+                sentiment_result = analyze_sentiment(sentence)
+                sentiment_score = sentiment_result['compound']
+                
+                # Determine which feature this sentence is about
+                sentence_lower = sentence.lower()
+                found_feature = False
+                
+                for feature, keywords in feature_keywords.items():
+                    if any(keyword in sentence_lower for keyword in keywords):
+                        found_feature = True
+                        if sentiment_score > 0.2:  # Positive sentiment
+                            feature_mentions[feature]['positive'] += 1
+                        elif sentiment_score < -0.2:  # Negative sentiment
+                            feature_mentions[feature]['negative'] += 1
+                
+                if not found_feature:
+                    if sentiment_score > 0.2:
+                        feature_mentions['general']['positive'] += 1
+                    elif sentiment_score < -0.2:
+                        feature_mentions['general']['negative'] += 1
+                
+                # Add to appropriate list based on sentiment (more restrictive thresholds)
                 if sentiment_score > 0.2:  # Clearly positive sentences
                     processed_positive_reviews.append(sentence)
                 elif sentiment_score < -0.2:  # Clearly negative sentences
                     processed_negative_reviews.append(sentence)
     
-    # Sort reviews by absolute sentiment score to get the most extreme ones first
+    # Sort reviews by sentiment score to get the most informative ones first
     if processed_positive_reviews:
         processed_positive_reviews = sorted(
             processed_positive_reviews, 
