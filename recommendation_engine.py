@@ -33,6 +33,8 @@ def calculate_recommendation_score(analyzed_df, preferences=None):
     # Create a copy of the DataFrame for scoring
     df = analyzed_df.copy()
     
+    print(f"Calculating recommendations for {len(df)} phones")
+    
     # Normalize sentiment scores to 0-1 range (they range from -1 to 1 in VADER)
     for feature in ['camera_sentiment', 'battery_sentiment', 'performance_sentiment', 
                    'display_sentiment', 'build_quality_sentiment', 'value_sentiment']:
@@ -47,27 +49,63 @@ def calculate_recommendation_score(analyzed_df, preferences=None):
         else:
             df['price_norm'] = 1
     
-    # Use default or custom feature importance weights
-    weights = create_feature_importance()
+    # Set up default weights
+    weights = {
+        'camera_sentiment': 0.15,
+        'battery_sentiment': 0.15,
+        'performance_sentiment': 0.15,
+        'display_sentiment': 0.15,
+        'build_quality_sentiment': 0.15,
+        'value_sentiment': 0.15,
+        'price': 0.1  # Lower price is better
+    }
     
     # Override with custom preferences if provided
+    custom_weights_applied = False
     if preferences and isinstance(preferences, dict):
-        # Log preferences for debugging
-        print(f"Applying custom preferences: {preferences}")
-        for key, value in preferences.items():
-            if key in weights and isinstance(value, (int, float)):
-                weights[key] = value
+        try:
+            # Log preferences for debugging
+            print(f"Applying user preferences: {preferences}")
+            
+            # Track if we have valid weights
+            valid_weights = 0
+            
+            for key, value in preferences.items():
+                if key in weights and isinstance(value, (int, float)):
+                    weights[key] = value
+                    valid_weights += 1
+            
+            custom_weights_applied = valid_weights > 0
+            print(f"Applied {valid_weights} custom weights")
+            
+            # Print final weights being used
+            print(f"Final weights for recommendation: {weights}")
+            
+        except Exception as e:
+            print(f"Error applying preferences: {e}")
     
-    # Calculate weighted score
-    df['recommendation_score'] = (
-        weights['camera_sentiment'] * df['camera_sentiment_norm'].fillna(0.5) + 
-        weights['battery_sentiment'] * df['battery_sentiment_norm'].fillna(0.5) + 
-        weights['performance_sentiment'] * df['performance_sentiment_norm'].fillna(0.5) + 
-        weights['display_sentiment'] * df['display_sentiment_norm'].fillna(0.5) + 
-        weights['build_quality_sentiment'] * df['build_quality_sentiment_norm'].fillna(0.5) + 
-        weights['value_sentiment'] * df['value_sentiment_norm'].fillna(0.5) + 
-        weights['price'] * df['price_norm'].fillna(0.5)
-    )
+    try:
+        # Calculate weighted score with the weights (default or custom)
+        df['recommendation_score'] = (
+            weights['camera_sentiment'] * df['camera_sentiment_norm'].fillna(0.5) + 
+            weights['battery_sentiment'] * df['battery_sentiment_norm'].fillna(0.5) + 
+            weights['performance_sentiment'] * df['performance_sentiment_norm'].fillna(0.5) + 
+            weights['display_sentiment'] * df['display_sentiment_norm'].fillna(0.5) + 
+            weights['build_quality_sentiment'] * df['build_quality_sentiment_norm'].fillna(0.5) + 
+            weights['value_sentiment'] * df['value_sentiment_norm'].fillna(0.5) + 
+            weights['price'] * df['price_norm'].fillna(0.5)
+        )
+        
+        # Print sample of results
+        if len(df) > 0:
+            print("Sample recommendation scores:")
+            for i, row in df.head(3).iterrows():
+                print(f"{row['Brand']} {row['Model']}: {row['recommendation_score']}")
+        
+    except Exception as e:
+        print(f"Error calculating recommendation scores: {e}")
+        # Fallback to simple scoring if error occurs
+        df['recommendation_score'] = df['Sentiment_Score'].fillna(0) - (df['Price'] / df['Price'].max())
     
     return df
 
@@ -90,53 +128,92 @@ def get_recommendations(analyzed_df, feature_preferences=None, num_recommendatio
     # Apply any filters first
     filtered_df = analyzed_df.copy()
     
-    if filters:
-        if 'brands' in filters and filters['brands']:
-            filtered_df = filtered_df[filtered_df['Brand'].isin(filters['brands'])]
-        
+    # Print state of preferences for debugging
+    print(f"Received preferences: {feature_preferences}")
+    
+    # Filter by brands if specified
+    if filters and 'brands' in filters and filters['brands']:
+        filtered_df = filtered_df[filtered_df['Brand'].isin(filters['brands'])]
+        if filtered_df.empty:
+            print("No phones match the brand filter")
+            return pd.DataFrame()
+    
+    # Apply price range filters
+    if filters:        
         if 'min_price' in filters and filters['min_price'] is not None:
             filtered_df = filtered_df[filtered_df['Price'] >= filters['min_price']]
-        
+            
         if 'max_price' in filters and filters['max_price'] is not None:
             filtered_df = filtered_df[filtered_df['Price'] <= filters['max_price']]
         
-        if 'min_ram' in filters and filters['min_ram'] is not None:
-            # Extract numeric value from both the dataframe RAM values and the min_ram filter
-            ram_values = filtered_df['RAM'].str.extract(r'(\d+)').astype(float)
-            
-            # Handle min_ram parsing safely
-            min_ram_value = 0
-            if isinstance(filters['min_ram'], str):
-                match = re.search(r'(\d+)', filters['min_ram'])
-                if match:
-                    min_ram_value = float(match.group(1))
-            else:
-                min_ram_value = filters['min_ram']
-                
-            filtered_df = filtered_df[ram_values >= min_ram_value]
+        if filtered_df.empty:
+            print("No phones match the price filter")
+            return pd.DataFrame()
         
-        if 'min_storage' in filters and filters['min_storage'] is not None:
-            # Convert storage to numeric (TB to GB)
-            storage_values = filtered_df['Storage'].apply(
-                lambda x: float(x.replace('GB', '')) if isinstance(x, str) and 'GB' in x 
-                else float(x.replace('TB', '')) * 1024 if isinstance(x, str) and 'TB' in x else 0
-            )
-            # Extract numeric value from min_storage if it's a string
-            min_storage_value = 0
-            if isinstance(filters['min_storage'], str):
-                if 'GB' in filters['min_storage']:
-                    min_storage_value = float(filters['min_storage'].replace('GB', ''))
-                elif 'TB' in filters['min_storage']:
-                    min_storage_value = float(filters['min_storage'].replace('TB', '')) * 1024
-                else:
-                    # Try to extract a number if string doesn't have GB or TB
-                    match = re.search(r'(\d+)', filters['min_storage'])
-                    if match:
-                        min_storage_value = float(match.group(1))
-            else:
-                min_storage_value = filters['min_storage']
+        # Apply RAM filter
+        if 'min_ram' in filters and filters['min_ram'] is not None:
+            try:
+                # Extract numeric value from RAM (e.g., "8GB" -> 8)
+                ram_values = filtered_df['RAM'].str.extract(r'(\d+)').astype(float)
                 
-            filtered_df = filtered_df[storage_values >= min_storage_value]
+                # Extract min_ram value
+                min_ram_value = 0
+                if isinstance(filters['min_ram'], str):
+                    match = re.search(r'(\d+)', filters['min_ram'])
+                    if match:
+                        min_ram_value = float(match.group(1))
+                else:
+                    min_ram_value = filters['min_ram']
+                
+                # Filter phones with sufficient RAM
+                filtered_df = filtered_df[ram_values[0] >= min_ram_value]
+                
+                if filtered_df.empty:
+                    print("No phones match the RAM filter")
+                    return pd.DataFrame()
+            except Exception as e:
+                print(f"RAM filter error: {e}")
+        
+        # Apply storage filter
+        if 'min_storage' in filters and filters['min_storage'] is not None:
+            try:
+                # Convert storage strings to GB values
+                def extract_storage_gb(storage_str):
+                    if not isinstance(storage_str, str):
+                        return 0
+                    if 'TB' in storage_str:
+                        try:
+                            return float(storage_str.replace('TB', '')) * 1024
+                        except:
+                            return 0
+                    elif 'GB' in storage_str:
+                        try:
+                            return float(storage_str.replace('GB', ''))
+                        except:
+                            return 0
+                    else:
+                        match = re.search(r'(\d+)', storage_str)
+                        if match:
+                            return float(match.group(1))
+                        return 0
+                
+                filtered_df['storage_gb'] = filtered_df['Storage'].apply(extract_storage_gb)
+                
+                # Extract min_storage value
+                min_storage_gb = 0
+                if isinstance(filters['min_storage'], str):
+                    min_storage_gb = extract_storage_gb(filters['min_storage'])
+                else:
+                    min_storage_gb = filters['min_storage']
+                
+                # Filter phones with sufficient storage
+                filtered_df = filtered_df[filtered_df['storage_gb'] >= min_storage_gb]
+                
+                if filtered_df.empty:
+                    print("No phones match the storage filter")
+                    return pd.DataFrame()
+            except Exception as e:
+                print(f"Storage filter error: {e}")
     
     # Exclude current phone if specified
     if exclude_phone_id:
@@ -144,13 +221,21 @@ def get_recommendations(analyzed_df, feature_preferences=None, num_recommendatio
     
     # If no phones left after filtering, return empty DataFrame
     if filtered_df.empty:
+        print("No phones left after all filters")
         return pd.DataFrame()
     
-    # Calculate recommendation scores
+    # Calculate recommendation scores with user preferences
     scored_df = calculate_recommendation_score(filtered_df, feature_preferences)
     
+    # Print top 3 scores to debug
+    if not scored_df.empty:
+        try:
+            top_scored = scored_df.sort_values('recommendation_score', ascending=False).head(3)
+            print(f"Top 3 recommendation scores: {top_scored[['Brand', 'Model', 'recommendation_score']].values}")
+        except Exception as e:
+            print(f"Error showing top scores: {e}")
+    
     # Get unique phones with the highest score
-    # First get unique product IDs
     unique_phones = scored_df.drop_duplicates('Product_ID')
     
     # Sort by recommendation score
